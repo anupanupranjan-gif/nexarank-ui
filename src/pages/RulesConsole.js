@@ -310,7 +310,10 @@ export default function RulesConsole({ auth, onLogout }) {
     try {
       const res = await fetch(`${API_BASE}/engine-config/fields`, { headers: authHeaders() });
       if (res.ok) setIndexFields(await res.json());
-    } catch (e) {}
+    } catch (e) {
+      console.error(e);
+      setError('Failed to load engine fields');
+    }
   }
 
   async function fetchFieldValues(fieldName) {

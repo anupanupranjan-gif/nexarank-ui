@@ -31,7 +31,10 @@ export default function Profile({ auth }) {
         setDisplayName(data.displayName || '');
         setEmail(data.email || '');
       }
-    } catch (e) {}
+    } catch (e) {
+      console.error(e);
+      setProfileError('Failed to load profile');
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.token]);
 

@@ -119,7 +119,10 @@ export default function PipelineEditor({ auth }) {
     try {
       const res = await fetch(`${API_BASE}/pipeline/stopwords`, { headers: authHeaders() });
       if (res.ok) setStopwords(await res.json());
-    } catch (e) {}
+    } catch (e) {
+      console.error(e);
+      setError('Failed to load stopwords');
+    }
   }
 
   async function addStopword() {

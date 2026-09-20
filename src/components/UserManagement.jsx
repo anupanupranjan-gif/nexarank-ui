@@ -37,7 +37,7 @@ export default function UserManagement({ auth }) {
     try {
       const res = await fetch(`${API_BASE}/groups`, { headers: authHeaders() });
       if (res.ok) setGroups(await res.json());
-    } catch (e) {}
+    } catch (e) { console.error(e); }
   }, [auth.token]);
 
   const fetchMembershipsForUser = useCallback(async (userId) => {
@@ -47,7 +47,7 @@ export default function UserManagement({ auth }) {
         const data = await res.json();
         setMemberships(m => ({ ...m, [userId]: data.map(x => x.groupId) }));
       }
-    } catch (e) {}
+    } catch (e) { console.error(e); }
   }, [auth.token]);
 
   const fetchUsers = useCallback(async () => {

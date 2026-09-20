@@ -34,7 +34,7 @@ export default function MyTeam({ auth }) {
     try {
       const res = await fetch(`${API_BASE}/users/directory`, { headers: authHeaders() });
       if (res.ok) setDirectory(await res.json());
-    } catch (e) {}
+    } catch (e) { console.error(e); }
   }, [auth.token]);
 
   useEffect(() => { fetchRoster(); fetchDirectory(); }, [fetchRoster, fetchDirectory]);

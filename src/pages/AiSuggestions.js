@@ -47,7 +47,7 @@ export default function AiSuggestions({ auth }) {
   try {
     const res = await fetch(`${API_BASE}/suggestions/config`, { headers: authHeaders() });
     if (res.ok) setConfig(await res.json());
-  } catch (e) {}
+  } catch (e) { console.error(e); }
 }
 
 async function saveConfig() {
@@ -62,7 +62,7 @@ async function saveConfig() {
       setConfig(await res.json());
       setShowConfig(false);
     }
-  } catch (e) {} finally { setSavingConfig(false); }
+  } catch (e) { console.error(e); } finally { setSavingConfig(false); }
 }
 async function fetchWatchedQueries() {
   try {
@@ -72,7 +72,7 @@ async function fetchWatchedQueries() {
     ]);
     if (wqRes.ok) setWatchedQueries(await wqRes.json());
     if (alertRes.ok) setAlerts(await alertRes.json());
-  } catch (e) {}
+  } catch (e) { console.error(e); }
 }
 async function fetchSignals() {
   try {
@@ -82,7 +82,7 @@ async function fetchSignals() {
     ]);
     if (sigRes.ok) setSignals(await sigRes.json());
     if (sigSugRes.ok) setSignalSuggestions(await sigSugRes.json());
-  } catch (e) {}
+  } catch (e) { console.error(e); }
 }
 
 async function seedDemoSignals() {
@@ -93,7 +93,7 @@ async function seedDemoSignals() {
       body: JSON.stringify(['P001','P002','P003','P004'])
     });
     fetchSignals();
-  } catch (e) {} finally { setSeedingDemo(false); }
+  } catch (e) { console.error(e); } finally { setSeedingDemo(false); }
 }
 
 async function addWatchedQuery() {
@@ -113,7 +113,7 @@ async function addWatchedQuery() {
       setNewWatchedQuery({query:'', expectedMinCtr:'', expectedMaxPosition:'', notes:''});
       fetchWatchedQueries();
     }
-  } catch (e) {} finally { setAddingWatched(false); }
+  } catch (e) { console.error(e); } finally { setAddingWatched(false); }
 }
 
 async function deleteWatchedQuery(id) {
