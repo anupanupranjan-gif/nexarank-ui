@@ -15,6 +15,8 @@ const STAGE_DESCRIPTIONS = {
   QUERY_CLASSIFICATION:'Classifies query intent: NAVIGATIONAL, TRANSACTIONAL, CATEGORICAL, INFORMATIONAL (rule-based)',
   LLM_QUERY_CLASSIFICATION: 'Overrides the rule-based classification using the configured LLM, when it returns a confident answer',
   LLM_QUERY_REWRITE:   'Expands query using configured LLM provider (Ollama, OpenAI, etc.)',
+  FILTER_EXTRACTION:   'Turns price, rating and brand phrases in the query ("under $100", "4 stars and up") into hard filters, and removes them from the query text',
+  LLM_CATEGORY_INFERENCE: 'Uses the configured LLM to guess the catalog category and boost it (soft boost, never a filter). Adds one LLM call per search',
   LLM_SYNONYM_SUGGESTION: 'Tracks live query frequency for AI-generated synonym suggestions (AI Suggestions page) — does not call the LLM inline',
   RULE_APPLICATION:    'Matches merchandising rules, resolves A/B tests, builds boost/pin/bury instructions',
   PERSONALIZATION:     'Adds personalizedBoostIds from session click history',

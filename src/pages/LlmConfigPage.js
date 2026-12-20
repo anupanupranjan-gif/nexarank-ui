@@ -30,6 +30,11 @@ const PROMPT_TEMPLATE_FIELDS = [
     label: 'Judgment Auto-Scoring Prompt Template',
     hint: 'Used by judgment auto-scoring. Use %s for the query and {{PRODUCT}} for the product title. Leave blank for default.',
   },
+  {
+    key: 'category_inference',
+    label: 'Category Inference Prompt Template',
+    hint: 'Used by the LLM_CATEGORY_INFERENCE pipeline stage. Use %s for the query and {{CATEGORIES}} for the list of catalog categories. Leave blank for default.',
+  },
 ];
 
 /**
