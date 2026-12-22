@@ -56,6 +56,8 @@ export default function ContentManager({ auth }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [historyRuleId, setHistoryRuleId] = useState(null);
+  const [listView, setListView] = useState('table');      // 'table' | 'previews'
+  const [expandedId, setExpandedId] = useState(null);     // table row showing its content preview
 
   const canCreate = ['MERCHANDISER', 'APPROVER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(auth.role);
   const canApprove = ['APPROVER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(auth.role);
@@ -193,6 +195,30 @@ export default function ContentManager({ auth }) {
     setForm(f => ({ ...f, triggerConditions: f.triggerConditions.map((c, i) => i === idx ? { ...c, facetValues: values } : c) }));
   }
 
+  function renderActions(rule) {
+    return (
+      <div style={s.actionGroup}>
+        {canCreate && (
+          <button style={s.actionBtn} onClick={() => startEdit(rule)} title="Edit">✎</button>
+        )}
+        {canCreate && rule.status === 'DRAFT' && (
+          <button style={{ ...s.actionBtn, ...s.actionApprove }} onClick={() => doAction(rule.id, 'submit')} title="Submit for review">➤</button>
+        )}
+        {canApprove && rule.status === 'PENDING_REVIEW' && <>
+          <button style={{ ...s.actionBtn, ...s.actionApprove }} onClick={() => doAction(rule.id, 'approve', { comment: '' })} title="Approve">✓</button>
+          <button style={{ ...s.actionBtn, ...s.actionReject }} onClick={() => {
+            const comment = window.prompt('Rejection reason (optional):') || '';
+            doAction(rule.id, 'reject', { comment });
+          }} title="Reject">✕</button>
+        </>}
+        <button style={s.actionBtn} onClick={() => setHistoryRuleId(rule.id)} title="Version history">⏱</button>
+        {canDelete && (
+          <button style={{ ...s.actionBtn, ...s.actionDelete }} onClick={() => deleteRule(rule.id)} title="Delete">⌫</button>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div style={s.container}>
       {error && (
@@ -254,7 +280,8 @@ export default function ContentManager({ auth }) {
               <div style={s.promoItemsBox}>
                 <div style={s.conditionsHint}>Up to {PROMO_ITEM_COUNT} items · leave a slot's Image URL and Headline blank to skip it</div>
                 {Array.from({ length: PROMO_ITEM_COUNT }, (_, i) => i + 1).map(i => (
-                  <div key={i} style={s.promoItemRow}>
+                  <div key={i} style={s.promoItemBlock}>
+                  <div style={s.promoItemRow}>
                     <div style={s.promoItemBadge}>Item {i}</div>
                     <input style={{ ...s.input, flex: 1 }} placeholder="Image URL"
                       value={form.contentPayload[`item${i}_image_url`] || ''}
@@ -265,6 +292,10 @@ export default function ContentManager({ auth }) {
                     <input style={{ ...s.input, flex: 1 }} placeholder="CTA link (/category/x)"
                       value={form.contentPayload[`item${i}_cta_link`] || ''}
                       onChange={e => updatePayload(`item${i}_cta_link`, e.target.value)} />
+                  </div>
+                  <div style={s.promoItemImage}>
+                    <ImagePreview url={form.contentPayload[`item${i}_image_url`]} height={110} />
+                  </div>
                   </div>
                 ))}
               </div>
@@ -284,6 +315,7 @@ export default function ContentManager({ auth }) {
                   <label style={s.fieldLabel}>Image URL</label>
                   <input style={s.input} placeholder="https://..." value={form.contentPayload.image_url}
                     onChange={e => updatePayload('image_url', e.target.value)} />
+                  <ImagePreview url={form.contentPayload.image_url} height={180} />
                 </div>
                 <div style={s.fieldGroup}>
                   <label style={s.fieldLabel}>CTA Text</label>
@@ -373,6 +405,12 @@ export default function ContentManager({ auth }) {
               <option value="">All statuses</option>
               {STATUSES.map(st => <option key={st} value={st}>{st}</option>)}
             </select>
+            <div style={s.viewToggle}>
+              {[['table', '☰ Table'], ['previews', '▦ Previews']].map(([v, label]) => (
+                <button key={v} style={{ ...s.viewBtn, ...(listView === v ? s.viewBtnOn : {}) }}
+                  onClick={() => setListView(v)}>{label}</button>
+              ))}
+            </div>
             <button style={s.refreshBtn} onClick={fetchRules}>↻ Refresh</button>
           </div>
         </div>
@@ -385,6 +423,23 @@ export default function ContentManager({ auth }) {
             <div style={s.emptyTitle}>No content rules yet</div>
             <div style={s.emptyHint}>Create your first zone banner above</div>
           </div>
+        ) : listView === 'previews' ? (
+          <div style={s.galleryGrid}>
+            {rules.map(rule => (
+              <div key={rule.id} style={s.galleryCard}>
+                <BannerPreview zone={rule.zone} payload={{ ...emptyPayload, ...(rule.contentPayload || {}) }} />
+                <div style={s.galleryMeta}>
+                  <div style={s.galleryName}>{rule.name || '(unnamed)'}</div>
+                  <div style={s.galleryBadges}>
+                    <span style={s.zoneBadge}>{rule.zone}</span>
+                    <span style={{ ...s.statusBadge, ...statusColor(rule.status) }}>{rule.status}</span>
+                    <span style={s.scheduleText}>priority {rule.priority}</span>
+                  </div>
+                  {renderActions(rule)}
+                </div>
+              </div>
+            ))}
+          </div>
         ) : (
           <div style={s.tableWrap}>
             <table style={s.table}>
@@ -393,7 +448,8 @@ export default function ContentManager({ auth }) {
               </thead>
               <tbody>
                 {rules.map((rule, i) => (
-                  <tr key={rule.id} style={{ ...s.tr, ...(i % 2 === 0 ? s.trEven : {}) }}>
+                  <React.Fragment key={rule.id}>
+                  <tr style={{ ...s.tr, ...(i % 2 === 0 ? s.trEven : {}) }}>
                     <td style={s.td}><span style={s.zoneBadge}>{rule.zone}</span></td>
                     <td style={s.td}>{rule.name}</td>
                     <td style={s.td}>{rule.priority}</td>
@@ -406,32 +462,59 @@ export default function ContentManager({ auth }) {
                     </td>
                     <td style={s.td}>
                       <div style={s.actionGroup}>
-                        {canCreate && (
-                          <button style={s.actionBtn} onClick={() => startEdit(rule)} title="Edit">✎</button>
-                        )}
-                        {canCreate && rule.status === 'DRAFT' && (
-                          <button style={{ ...s.actionBtn, ...s.actionApprove }} onClick={() => doAction(rule.id, 'submit')} title="Submit for review">➤</button>
-                        )}
-                        {canApprove && rule.status === 'PENDING_REVIEW' && <>
-                          <button style={{ ...s.actionBtn, ...s.actionApprove }} onClick={() => doAction(rule.id, 'approve', { comment: '' })} title="Approve">✓</button>
-                          <button style={{ ...s.actionBtn, ...s.actionReject }} onClick={() => {
-                            const comment = window.prompt('Rejection reason (optional):') || '';
-                            doAction(rule.id, 'reject', { comment });
-                          }} title="Reject">✕</button>
-                        </>}
-                        <button style={s.actionBtn} onClick={() => setHistoryRuleId(rule.id)} title="Version history">⏱</button>
-                        {canDelete && (
-                          <button style={{ ...s.actionBtn, ...s.actionDelete }} onClick={() => deleteRule(rule.id)} title="Delete">⌫</button>
-                        )}
+                        <button style={{ ...s.actionBtn, ...(expandedId === rule.id ? s.actionOn : {}) }}
+                          onClick={() => setExpandedId(expandedId === rule.id ? null : rule.id)}
+                          title={expandedId === rule.id ? 'Hide preview' : 'Preview content'}>👁</button>
+                        {renderActions(rule)}
                       </div>
                     </td>
                   </tr>
+                  {expandedId === rule.id && (
+                    <tr>
+                      <td colSpan={6} style={s.expandCell}>
+                        <div style={s.expandPreview}>
+                          <BannerPreview zone={rule.zone} payload={{ ...emptyPayload, ...(rule.contentPayload || {}) }} />
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  </React.Fragment>
                 ))}
               </tbody>
             </table>
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// ── Image URL preview ───────────────────────────────────────────────────────
+
+// Shows the image under its URL field (pushing the rest of the form down), or
+// says plainly that the URL didn't load — the banner preview uses CSS
+// background-image, which fails silently on a bad URL. Waits for typing to
+// pause so partial URLs aren't fetched on every keystroke.
+function ImagePreview({ url, height = 160 }) {
+  const [shown, setShown] = useState((url || '').trim());
+  const [state, setState] = useState('loading');
+
+  useEffect(() => {
+    const t = setTimeout(() => setShown((url || '').trim()), 400);
+    return () => clearTimeout(t);
+  }, [url]);
+  useEffect(() => { setState('loading'); }, [shown]);
+
+  if (!shown) return null;
+  return (
+    <div style={im.box}>
+      {state !== 'error' && (
+        <img src={shown} alt="Content rule visual"
+          style={{ ...im.img, maxHeight: height, display: state === 'loaded' ? 'block' : 'none' }}
+          onLoad={() => setState('loaded')} onError={() => setState('error')} />
+      )}
+      {state === 'loading' && <div style={im.msg}>Loading image…</div>}
+      {state === 'error' && <div style={im.err}>⚠ Couldn't load an image from this URL</div>}
     </div>
   );
 }
@@ -569,6 +652,19 @@ const s = {
   conditionsHint: { fontSize: 10, color: '#4a5568', marginBottom: 8 },
   promoItemsBox: { border: '1px solid #e1e4e8', borderRadius: 8, padding: '12px 14px', background: '#f8f9fa', display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8 },
   promoItemRow: { display: 'flex', alignItems: 'center', gap: 8 },
+  promoItemBlock: { display: 'flex', flexDirection: 'column', gap: 6 },
+  promoItemImage: { marginLeft: 52 },
+  viewToggle: { display: 'flex', border: '1px solid #e1e4e8', borderRadius: 6, overflow: 'hidden' },
+  viewBtn: { background: '#fff', border: 'none', padding: '6px 12px', fontSize: 12, color: '#4a5568', cursor: 'pointer', fontFamily: 'inherit' },
+  viewBtnOn: { background: '#0366d6', color: '#fff' },
+  actionOn: { borderColor: '#0366d6', color: '#0366d6', background: '#f0f6fc' },
+  expandCell: { padding: '4px 12px 16px', borderBottom: '1px solid #f1f3f5', background: '#fbfcfd' },
+  expandPreview: { maxWidth: 560 },
+  galleryGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 },
+  galleryCard: { border: '1px solid #e1e4e8', borderRadius: 10, padding: 12, background: '#fff', display: 'flex', flexDirection: 'column', gap: 10 },
+  galleryMeta: { display: 'flex', flexDirection: 'column', gap: 6 },
+  galleryName: { fontSize: 13, fontWeight: 700, color: '#1a202c' },
+  galleryBadges: { display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' },
   promoItemBadge: { background: '#e8f0fe', color: '#0366d6', fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 4, minWidth: 44, textAlign: 'center' },
   conditionRow: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 },
   andBadge: { background: '#e8f0fe', color: '#0366d6', fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 4 },
@@ -615,6 +711,13 @@ const p = {
   promoHeadline: { fontSize: 12, fontWeight: 700, color: '#1a202c', padding: '8px 8px 2px' },
   promoCtaLink: { fontSize: 10, color: '#0366d6', padding: '0 8px 8px' },
   promoEmpty: { color: '#94a3b8', fontSize: 12, textAlign: 'center', padding: '30px 10px' },
+};
+
+const im = {
+  box: { marginTop: 6, border: '1px dashed #cbd5e1', borderRadius: 8, padding: 8, background: '#f8fafc', display: 'flex', flexDirection: 'column', alignItems: 'flex-start' },
+  img: { maxWidth: '100%', objectFit: 'contain', borderRadius: 6 },
+  msg: { fontSize: 12, color: '#64748b' },
+  err: { fontSize: 12, color: '#c0392b' },
 };
 
 const d = {
