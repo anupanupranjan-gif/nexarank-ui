@@ -9,6 +9,14 @@ const GROUP_LABELS = {
   POST_QUERY:       { label: 'Post-Query Stages',        icon: '◎', color: '#16a34a', desc: 'Add personalization and diversity hints' },
 };
 
+// NR-209: how each per-stage preview status is shown.
+const PREVIEW_STATUS = {
+  RAN:            { label: 'Ran',            icon: '✓', color: '#16a34a', bg: '#f0fdf4' },
+  NOT_NEEDED:     { label: 'Not needed',     icon: '–', color: '#64748b', bg: '#f8fafc' },
+  NOT_APPLICABLE: { label: 'Not applicable', icon: 'i', color: '#2563eb', bg: '#eff6ff' },
+  ERROR:          { label: 'Error',          icon: '✕', color: '#dc2626', bg: '#fef2f2' },
+};
+
 const STAGE_DESCRIPTIONS = {
   STOPWORD_REMOVAL:    'Removes common words (a, the, for) before rule matching',
   SPELL_CORRECTION:    'Fixes common eCommerce misspellings (battrey → battery)',
@@ -36,6 +44,8 @@ export default function PipelineEditor({ auth }) {
   const [previewSession, setPreviewSession] = useState('');
   const [previewing, setPreviewing]         = useState(false);
   const [previewResult, setPreviewResult]   = useState(null);
+  const [previewStages, setPreviewStages]   = useState([]);
+  const [previewTotalMs, setPreviewTotalMs] = useState(null);
   const [previewError, setPreviewError]     = useState(null);
 
   // Stopword management
@@ -93,18 +103,23 @@ export default function PipelineEditor({ auth }) {
     if (!previewQuery.trim()) return;
     setPreviewing(true);
     setPreviewResult(null);
+    setPreviewStages([]);
+    setPreviewTotalMs(null);
     setPreviewError(null);
     try {
       const body = { query: previewQuery };
       if (previewSession.trim()) body.sessionId = previewSession.trim();
 
-      const res = await fetch(`${API_BASE}/rules/enrich`, {
+      const res = await fetch(`${API_BASE}/pipeline/preview`, {
         method: 'POST',
         headers: authHeaders(),
         body: JSON.stringify(body),
       });
       if (res.ok) {
-        setPreviewResult(await res.json());
+        const data = await res.json();
+        setPreviewResult(data.result);
+        setPreviewStages(data.stages || []);
+        setPreviewTotalMs(data.totalMs);
       } else {
         setPreviewError('Preview request failed');
       }
@@ -286,8 +301,9 @@ export default function PipelineEditor({ auth }) {
         <div style={s.previewCard}>
           <div style={s.previewTitle}>Run a query through the pipeline</div>
           <div style={s.previewDesc}>
-            See exactly what each stage produces. The same call search-api makes to
-            <code style={s.code}> POST /rules/enrich</code>.
+            See what every enabled stage did for this query, in the order they run, then
+            the final result search-api receives. Note: a preview counts like a real
+            search (rule fired counts, A/B impressions, synonym candidates).
           </div>
 
           <div style={s.previewForm}>
@@ -323,6 +339,41 @@ export default function PipelineEditor({ auth }) {
 
           {previewResult && (
             <div style={s.previewResults}>
+
+              {/* NR-209: stage-by-stage report (enabled stages only) */}
+              <div style={s.resultSection}>
+                <div style={{ ...s.resultSectionTitle, display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Stage by stage ({previewStages.length} enabled)</span>
+                  {previewTotalMs != null && <span>total {previewTotalMs} ms</span>}
+                </div>
+                {['PRE_QUERY', 'RULE_APPLICATION', 'POST_QUERY'].map(group => {
+                  const rows = previewStages.filter(r => r.group === group);
+                  if (!rows.length) return null;
+                  const meta = GROUP_LABELS[group];
+                  return (
+                    <div key={group} style={{ marginBottom: '10px' }}>
+                      <div style={{ ...s.traceGroup, color: meta.color }}>{meta.icon} {meta.label}</div>
+                      {rows.map(r => {
+                        const st = PREVIEW_STATUS[r.status] || PREVIEW_STATUS.RAN;
+                        return (
+                          <div key={r.stageName} style={{ ...s.traceRow, background: st.bg }}>
+                            <span style={{ ...s.traceIcon, color: st.color, borderColor: st.color }}>{st.icon}</span>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={s.traceHead}>
+                                <code style={s.traceName}>{r.stageName}</code>
+                                <span style={{ ...s.traceBadge, color: st.color }}>{st.label}</span>
+                              </div>
+                              <div style={s.traceMsg}>{r.message}</div>
+                              {r.input && <div style={s.traceInput}>input: {r.input}</div>}
+                            </div>
+                            <span style={s.traceMs}>{r.durationMs} ms</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
 
               {/* Query transformation */}
               <div style={s.resultSection}>
@@ -542,6 +593,15 @@ const s = {
   previewDesc:        { fontSize: '13px', color: '#4a5568', marginBottom: '20px', lineHeight: '1.6' },
   previewForm:        { display: 'flex', gap: '12px', marginBottom: '20px', alignItems: 'flex-end' },
   previewResults:     { marginTop: '20px' },
+  traceGroup:         { fontSize: '12px', fontWeight: 700, margin: '6px 0' },
+  traceRow:           { display: 'flex', alignItems: 'flex-start', gap: '10px', padding: '8px 10px', borderRadius: '6px', marginBottom: '4px' },
+  traceIcon:          { width: '18px', height: '18px', borderRadius: '50%', border: '1.5px solid', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, flexShrink: 0, marginTop: '1px' },
+  traceHead:          { display: 'flex', alignItems: 'center', gap: '8px' },
+  traceName:          { fontSize: '12px', fontWeight: 600, color: '#1e293b' },
+  traceBadge:         { fontSize: '11px', fontWeight: 600 },
+  traceMsg:           { fontSize: '13px', color: '#334155', marginTop: '2px', wordBreak: 'break-word' },
+  traceInput:         { fontSize: '11px', color: '#94a3b8', fontFamily: 'monospace', marginTop: '2px' },
+  traceMs:            { fontSize: '12px', color: '#64748b', fontFamily: 'monospace', whiteSpace: 'nowrap' },
   resultSection:      { background: 'white', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '16px', marginBottom: '12px' },
   resultSectionTitle: { fontSize: '12px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px' },
   queryFlow:          { display: 'flex', alignItems: 'center', gap: '16px' },
